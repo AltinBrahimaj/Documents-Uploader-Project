@@ -1,0 +1,21 @@
+### Create test user first
+POST https://localhost:7090/api/auth/create-test-user
+Content-Type: application/json
+
+### Test login with the user
+POST https://localhost:7090/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "besjanak@inspired-tech.info",
+  "password": "ramizi123"
+}
+
+### Test login with wrong password
+POST https://localhost:7090/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "besjanak@inspired-tech.info",
+  "password": "wrongpassword"
+}

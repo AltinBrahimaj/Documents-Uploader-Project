@@ -1,0 +1,275 @@
+<div class="document-detail-container">
+  <!-- Header -->
+  <div class="header-section">
+    <div class="header-content">
+      <div class="title-section">
+        <button class="back-btn" (click)="goBack()" title="Back to Documents">
+          ← Back
+        </button>
+        <h1 class="page-title" *ngIf="!isEditMode">📄 Document Details</h1>
+        <h1 class="page-title" *ngIf="isEditMode">✏️ Edit Document</h1>
+      </div>
+      <div class="user-info">
+        <span class="welcome-text">{{ currentUser?.username }}</span>
+        <span class="role-badge" [class.uploader]="canEdit" [class.viewer]="!canEdit">
+          {{ canEdit ? 'Uploader' : 'Viewer' }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="loading" class="loading-state">
+    <div class="loading-spinner"></div>
+    <p>Loading document...</p>
+  </div>
+
+  <!-- Error State -->
+  <div *ngIf="error" class="error-state">
+    <div class="error-icon">⚠️</div>
+    <p class="error-text">{{ error }}</p>
+    <div class="error-details" *ngIf="documentId">
+      <p class="error-detail">Document ID: {{ documentId }}</p>
+      <p class="error-detail">Check browser console for more details</p>
+    </div>
+    <div class="error-actions">
+      <button class="retry-btn" (click)="loadDocument()">🔄 Retry</button>
+      <button class="back-btn" (click)="goBack()">← Back to List</button>
+    </div>
+  </div>
+
+  <!-- Document Content -->
+  <div *ngIf="!loading && !error && document" class="document-content">
+    
+    <!-- View Mode -->
+    <div *ngIf="!isEditMode" class="view-mode">
+      <!-- Document Header Card -->
+      <div class="document-card">
+        <div class="document-header">
+          <div class="document-icon-large">{{ getFileIcon(document.contentType) }}</div>
+          <div class="document-info">
+            <h2 class="document-title">{{ document.title }}</h2>
+            <div class="document-meta">
+              <div class="meta-item">
+                <span class="meta-label">📁 File:</span>
+                <span class="meta-value">{{ document.fileNameOriginal }}</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">📋 Type:</span>
+                <span class="meta-value">{{ document.contentType }}</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">📅 Created:</span>
+                <span class="meta-value">{{ formatDate(document.createdAt) }}</span>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">👤 By:</span>
+                <span class="meta-value">{{ document.createdByName }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="document-actions">
+          <button class="action-btn download-btn" (click)="downloadDocument()">
+            <span class="btn-icon">⬇️</span>
+            <span class="btn-text">Download</span>
+          </button>
+          <button *ngIf="canEdit" class="action-btn edit-btn" (click)="toggleEditMode()">
+            <span class="btn-icon">✏️</span>
+            <span class="btn-text">Edit</span>
+          </button>
+          <button *ngIf="canEdit" class="action-btn delete-btn" (click)="deleteDocument()">
+            <span class="btn-icon">🗑️</span>
+            <span class="btn-text">Delete</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Document Details -->
+      <div class="details-grid">
+        <!-- Description Card -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3 class="card-title">📝 Description</h3>
+          </div>
+          <div class="card-content">
+            <p *ngIf="document.description" class="description-text">{{ document.description }}</p>
+            <p *ngIf="!document.description" class="no-content">No description provided</p>
+          </div>
+        </div>
+
+        <!-- Tags Card -->
+        <div class="detail-card">
+          <div class="card-header">
+            <h3 class="card-title">🏷️ Tags</h3>
+          </div>
+          <div class="card-content">
+            <div class="tags-container" *ngIf="document.documentTags && document.documentTags.length > 0">
+              <span *ngFor="let tag of document.documentTags" class="tag-chip">{{ tag.tag.name }}</span>
+            </div>
+            <p *ngIf="!document.documentTags || document.documentTags.length === 0" class="no-content">No tags assigned</p>
+          </div>
+        </div>
+
+        <!-- File Replacement Card -->
+        <div *ngIf="canEdit" class="detail-card">
+          <div class="card-header">
+            <h3 class="card-title">🔄 Replace File</h3>
+          </div>
+          <div class="card-content">
+            <div class="file-replacement">
+              <input 
+                id="fileInput"
+                type="file" 
+                (change)="onFileSelected($event)"
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.png,.zip"
+                class="file-input"
+              >
+              <label for="fileInput" class="file-input-label">
+                📁 Choose New File
+              </label>
+              <div *ngIf="selectedFile" class="selected-file-info">
+                <div class="file-preview">
+                  <span class="file-icon">{{ getFileIcon(selectedFile.type) }}</span>
+                  <span class="file-name">{{ selectedFile.name }}</span>
+                </div>
+                <button 
+                  class="replace-btn" 
+                  (click)="replaceFile()"
+                  [disabled]="isReplacingFile"
+                >
+                  {{ isReplacingFile ? '⏳ Replacing...' : '🔄 Replace File' }}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Edit Mode -->
+    <div *ngIf="isEditMode" class="edit-mode">
+      <div class="edit-card">
+        <div class="card-header">
+          <h3 class="card-title">✏️ Edit Document</h3>
+        </div>
+        <div class="card-content">
+          <form (ngSubmit)="saveDocument()" #editFormRef="ngForm" class="edit-form">
+            <div class="form-grid">
+              <!-- Title Field (Original Filename) -->
+              <div class="form-group">
+                <label for="title" class="form-label">
+                  📁 Document Title (Original Filename) <span class="required">*</span>
+                </label>
+                <input 
+                  id="title"
+                  type="text" 
+                  [(ngModel)]="editForm.title" 
+                  name="title"
+                  class="form-input"
+                  placeholder="Enter document title/filename..."
+                  required
+                  maxlength="255"
+                >
+                <div class="form-footer">
+                  <small class="char-count">{{ (editForm.title || '').length }}/255 characters</small>
+                  <small class="form-hint">This will be used as both the document title and original filename</small>
+                </div>
+              </div>
+
+              <!-- Description Field -->
+              <div class="form-group">
+                <label for="description" class="form-label">Description</label>
+                <textarea 
+                  id="description"
+                  [(ngModel)]="editForm.description" 
+                  name="description"
+                  class="form-textarea"
+                  rows="4"
+                  placeholder="Enter document description (optional)..."
+                  maxlength="1000"
+                ></textarea>
+                <div class="form-footer">
+                  <small class="char-count">{{ (editForm.description || '').length }}/1000 characters</small>
+                </div>
+              </div>
+
+              <!-- Tags Field -->
+              <div class="form-group">
+                <label class="form-label">Tags</label>
+                <div class="tags-input-section">
+                  <!-- Current Tags -->
+                  <div class="current-tags" *ngIf="editForm.tags && editForm.tags.length > 0">
+                    <span *ngFor="let tag of editForm.tags; let i = index" class="tag-chip editable">
+                      {{ tag }}
+                      <button type="button" class="tag-remove" (click)="removeTag(i)">×</button>
+                    </span>
+                  </div>
+                  
+                  <!-- Add New Tag -->
+                  <div class="tag-input-group">
+                    <input 
+                      type="text" 
+                      [(ngModel)]="newTag" 
+                      name="newTag"
+                      placeholder="Add a tag..."
+                      (keyup.enter)="addTag()"
+                      class="tag-input"
+                      maxlength="50"
+                    >
+                    <button type="button" class="tag-add-btn" (click)="addTag()" [disabled]="!newTag || !newTag.trim()">
+                      + Add
+                    </button>
+                  </div>
+                  <div class="form-footer">
+                    <small class="form-hint">Press Enter or click "Add" to add tags</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Form Actions -->
+            <div class="form-actions">
+              <button 
+                type="submit" 
+                class="save-btn"
+                [disabled]="!editFormRef.form.valid || loading"
+              >
+                <span *ngIf="!loading" class="btn-content">
+                  <span class="btn-icon">💾</span>
+                  <span class="btn-text">Save Changes</span>
+                </span>
+                <span *ngIf="loading" class="btn-content saving">
+                  <span class="btn-spinner"></span>
+                  <span class="btn-text">Saving...</span>
+                </span>
+              </button>
+              
+              <button 
+                type="button" 
+                class="cancel-btn" 
+                (click)="cancelEdit()"
+                [disabled]="loading"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Document Not Found -->
+  <div *ngIf="!loading && !error && !document" class="not-found-state">
+    <div class="not-found-content">
+      <div class="not-found-icon">📭</div>
+      <h2 class="not-found-title">Document Not Found</h2>
+      <p class="not-found-message">The document you're looking for doesn't exist or has been deleted.</p>
+      <button class="back-to-list-btn" (click)="goBack()">
+        📄 Back to Documents
+      </button>
+    </div>
+  </div>
+</div>

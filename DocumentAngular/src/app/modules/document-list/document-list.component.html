@@ -1,0 +1,316 @@
+<div class="document-list-container">
+  <!-- Header -->
+  <div class="header-section">
+    <div class="header-content">
+      <h1 class="page-title">📄 Documents</h1>
+      <div class="user-info">
+        <span class="welcome-text">{{ currentUser?.username }}</span>
+        <span class="role-badge" [class.uploader]="canUpload" [class.viewer]="!canUpload">
+          {{ canUpload ? 'Uploader' : 'Viewer' }}
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Controls Bar -->
+  <div class="controls-bar">
+    <div class="search-section">
+      <div class="search-input-group">
+        <input 
+          type="text" 
+          [formControl]="searchControl" 
+          placeholder="🔍 Search documents..." 
+          class="search-input"
+          (keyup.enter)="onSearch()"
+        >
+        <button class="search-btn" (click)="onSearch()">Search</button>
+      </div>
+      
+      <!-- Tags Filter Dropdown -->
+      <div class="tags-filter-dropdown">
+        <button 
+          class="tags-dropdown-btn" 
+          (click)="toggleTagsDropdown()"
+          [class.active]="showTagsDropdown"
+          [class.has-selections]="selectedTags.length > 0"
+        >
+          <span class="dropdown-icon">🏷️</span>
+          <span class="dropdown-text">{{ getSelectedTagsText() }}</span>
+          <span class="dropdown-arrow">{{ showTagsDropdown ? '▲' : '▼' }}</span>
+        </button>
+        
+        <div class="tags-dropdown-menu" *ngIf="showTagsDropdown">
+          <!-- Loading state -->
+          <div *ngIf="tagsLoading" class="tags-loading">
+            <div class="loading-spinner-small"></div>
+            <span>Loading tags...</span>
+          </div>
+          
+          <!-- Tags list -->
+          <div *ngIf="!tagsLoading" class="tags-list">
+            <!-- Clear all button -->
+            <div class="tags-header" *ngIf="selectedTags.length > 0">
+              <button class="clear-tags-btn" (click)="clearSelectedTags()">
+                ✕ Clear All
+              </button>
+            </div>
+            
+            <!-- No tags available -->
+            <div *ngIf="availableTags.length === 0" class="no-tags">
+              No tags available
+            </div>
+            
+            <!-- Tag options -->
+            <div class="tag-option" 
+                 *ngFor="let tag of availableTags" 
+                 (click)="toggleTagSelection(tag)"
+                 [class.selected]="isTagSelected(tag)">
+              <div class="tag-checkbox">
+                <span class="checkbox-icon">{{ isTagSelected(tag) ? '☑️' : '☐' }}</span>
+              </div>
+              <span class="tag-label">{{ tag }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Sort Filter Dropdown -->
+      <div class="sort-filter-dropdown">
+        <button 
+          class="sort-dropdown-btn" 
+          (click)="toggleSortDropdown()"
+          [class.active]="showSortDropdown"
+        >
+          <span class="dropdown-icon">📊</span>
+          <span class="dropdown-text">{{ getSortText() }}</span>
+          <span class="dropdown-arrow">{{ showSortDropdown ? '▲' : '▼' }}</span>
+        </button>
+        
+        <div class="sort-dropdown-menu" *ngIf="showSortDropdown">
+          <div class="sort-options">
+            <!-- Sort by Date Only -->
+            <div class="sort-option-group">
+              <div class="sort-option-label">📅 Created Date</div>
+              <div class="sort-option" 
+                   (click)="onSortChange('createdAt', 'desc')"
+                   [class.selected]="sortField === 'createdAt' && sortOrder === 'desc'">
+                <span class="sort-icon">↓</span>
+                <span class="sort-text">Newest First</span>
+              </div>
+              <div class="sort-option" 
+                   (click)="onSortChange('createdAt', 'asc')"
+                   [class.selected]="sortField === 'createdAt' && sortOrder === 'asc'">
+                <span class="sort-icon">↑</span>
+                <span class="sort-text">Oldest First</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <div class="controls-right">
+      <button *ngIf="canUpload" class="upload-btn" (click)="router.navigate(['/documents/upload'])">
+        ➕ Upload Document
+      </button>
+    </div>
+  </div>
+
+  <!-- Active Filters -->
+  <div class="active-filters" *ngIf="selectedTags.length > 0">
+    <div class="filters-header">
+      <span class="filters-title">🏷️ Active Filters:</span>
+      <button class="clear-all-filters" (click)="clearSelectedTags()">
+        Clear All
+      </button>
+    </div>
+    <div class="filter-tags">
+      <span class="filter-tag" *ngFor="let tag of selectedTags">
+        {{ tag }}
+        <button class="remove-filter" (click)="toggleTagSelection(tag)">×</button>
+      </span>
+    </div>
+  </div>
+
+  <!-- Loading State -->
+  <div *ngIf="loading" class="loading-state">
+    <div class="loading-spinner"></div>
+    <p>Loading documents...</p>
+  </div>
+
+  <!-- Error State -->
+  <div *ngIf="error" class="error-state">
+    <div class="error-icon">⚠️</div>
+    <p class="error-text">{{ error }}</p>
+    <button class="retry-btn" (click)="loadDocuments()">🔄 Retry</button>
+  </div>
+
+  <!-- Documents Table -->
+  <div *ngIf="!loading && !error" class="table-section">
+    <div class="table-wrapper">
+      <table class="documents-table">
+        <thead>
+          <tr>
+            <th class="col-title">
+              <div class="header-content">
+                <span>📄 Title</span>
+              </div>
+            </th>
+            <th class="col-description">Description</th>
+            <th class="col-tags">🏷️ Tags</th>
+            <th class="col-date sortable" (click)="onSort('createdAt')">
+              <div class="header-content">
+                <span>📅 Created</span>
+                <span class="sort-icon">{{ getSortIcon('createdAt') }}</span>
+              </div>
+            </th>
+            <th class="col-actions">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let doc of documents; trackBy: trackByDocId" class="document-row">
+            <td class="title-cell">
+              <div class="title-content">
+                <div class="file-icon">📄</div>
+                <span class="title-text">{{ doc.title }}</span>
+              </div>
+            </td>
+            <td class="description-cell">
+              <span class="description-text" [title]="doc.description || 'No description'">
+                {{ doc.description || 'No description' }}
+              </span>
+            </td>
+            <td class="tags-cell">
+              <div class="tags-container">
+                <span *ngFor="let documentTag of doc?.documentTags" class="tag-chip">{{ documentTag?.tag?.name }}</span>
+                <span *ngIf="doc.documentTags?.length === 0" class="no-tags">—</span>
+              </div>
+            </td>
+            <td class="date-cell">
+              <span class="date-text">{{ doc.createdAt | date:'dd/MM/yyyy' }}</span>
+            </td>
+            <td class="actions-cell">
+              <div class="action-buttons">
+                <button 
+                  class="action-btn view-btn" 
+                  (click)="viewDocument(doc.id)"
+                  title="View Details"
+                >
+                  👁️
+                </button>
+                <button 
+                  class="action-btn download-btn" 
+                  (click)="downloadDocument(doc.id)"
+                  title="Download"
+                >
+                  ⬇️
+                </button>
+                <button 
+                  *ngIf="canEdit" 
+                  class="action-btn edit-btn" 
+                  (click)="editDocument(doc.id)"
+                  title="Edit"
+                >
+                  ✏️
+                </button>
+                <button 
+                  *ngIf="canEdit" 
+                  class="action-btn delete-btn" 
+                  (click)="deleteDocument(doc.id)"
+                  title="Delete"
+                >
+                  🗑️
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Empty State -->
+    <div *ngIf="documents.length === 0" class="empty-state">
+      <div class="empty-content">
+        <div class="empty-icon">📭</div>
+        <h3 class="empty-title">No documents found</h3>
+        <p class="empty-message" *ngIf="searchQuery">Try adjusting your search criteria.</p>
+        <p class="empty-message" *ngIf="!searchQuery && canUpload">Upload your first document to get started.</p>
+        <button *ngIf="!searchQuery && canUpload" class="upload-btn-empty" (click)="router.navigate(['/documents/upload'])">
+          ➕ Upload Document
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pagination -->
+  <div *ngIf="!loading && !error && documents.length > 0" class="pagination-section">
+    <div class="pagination-info">
+      <span class="results-text">
+        Showing {{ (currentPage - 1) * pageSize + 1 }}–{{ getEndIndex() }} of {{ totalCount }} documents
+      </span>
+      <div class="page-size-control">
+        <select [(ngModel)]="pageSize" (change)="loadDocuments()" class="page-size-select">
+          <option value="5">5</option>
+          <option value="10">10</option>
+          <option value="20">20</option>
+          <option value="50">50</option>
+        </select>
+        <span class="control-label">per page</span>
+      </div>
+    </div>
+    <div class="pagination-controls" *ngIf="totalPages > 1">
+      <button 
+        class="page-btn" 
+        [disabled]="currentPage === 1" 
+        (click)="onPageChange(1)"
+        title="First page"
+      >
+        ⏮️
+      </button>
+      <button 
+        class="page-btn" 
+        [disabled]="currentPage === 1" 
+        (click)="onPageChange(currentPage - 1)"
+        title="Previous page"
+      >
+        ◀️
+      </button>
+      
+      <div class="page-numbers">
+        <button 
+          *ngFor="let page of getPageNumbers()" 
+          class="page-number-btn" 
+          [class.active]="page === currentPage"
+          (click)="onPageChange(page)"
+        >
+          {{ page }}
+        </button>
+      </div>
+      
+      <button 
+        class="page-btn" 
+        [disabled]="currentPage === totalPages" 
+        (click)="onPageChange(currentPage + 1)"
+        title="Next page"
+      >
+        ▶️
+      </button>
+      <button 
+        class="page-btn" 
+        [disabled]="currentPage === totalPages" 
+        (click)="onPageChange(totalPages)"
+        title="Last page"
+      >
+        ⏭️
+      </button>
+    </div>
+  </div>
+
+  <!-- Info Message for Viewers -->
+  <div *ngIf="!canUpload && documents.length > 0" class="viewer-info">
+    <div class="info-content">
+      <span class="info-icon">ℹ️</span>
+      <span class="info-text">You have view-only access. Contact an administrator to upload documents.</span>
+    </div>
+  </div>
+</div>

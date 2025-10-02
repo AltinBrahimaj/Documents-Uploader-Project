@@ -1,0 +1,319 @@
+<div class="upload-container">
+  <!-- Header -->
+  <div class="header-section">
+    <div class="header-content">
+      <div class="title-section">
+        <button class="back-btn" (click)="router.navigate(['/documents/list'])" title="Back to Documents">
+          ← Back
+        </button>
+        <h1 class="page-title">📤 Upload Document</h1>
+      </div>
+      <div class="user-info">
+        <span class="welcome-text">{{ currentUser?.username }}</span>
+        <span class="role-badge uploader">Uploader</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Success State -->
+  <div *ngIf="success" class="success-state">
+    <div class="success-content">
+      <div class="success-icon">✅</div>
+      <h2 class="success-title">Upload Successful!</h2>
+      <p class="success-message">Your document has been uploaded successfully.</p>
+      <div class="success-actions">
+        <div class="loading-dots">
+          <span></span><span></span><span></span>
+        </div>
+        <p class="redirect-text">Redirecting to documents list...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Error State -->
+  <div *ngIf="error" class="error-state">
+    <div class="error-content">
+      <div class="error-icon">⚠️</div>
+      <p class="error-text">{{ error }}</p>
+    </div>
+  </div>
+
+  <!-- Upload Form -->
+  <div *ngIf="canUpload && !success" class="upload-form">
+    <!-- File Upload Section -->
+    <div class="upload-section">
+      <div class="section-header">
+        <h2 class="section-title">📁 Select File</h2>
+        <p class="section-subtitle">Choose a document to upload</p>
+      </div>
+      
+      <div 
+        class="file-drop-zone" 
+        [class.has-file]="selectedFile"
+        [class.drag-over]="false"
+        (click)="fileInput.click()"
+        (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave($event)"
+        (drop)="onDrop($event)"
+      >
+        <input 
+          #fileInput 
+          id="fileInput"
+          type="file" 
+          (change)="onFileSelected($event)" 
+          style="display: none;"
+          accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.png,.zip"
+        />
+        
+        <div *ngIf="!selectedFile" class="drop-zone-content">
+          <div class="upload-icon">📤</div>
+          <h3 class="upload-title">Drop your file here</h3>
+          <p class="upload-subtitle">or click to browse</p>
+          <div class="supported-formats">
+            <span class="format-label">Supported formats:</span>
+            <div class="format-chips">
+              <span class="format-chip">PDF</span>
+              <span class="format-chip">DOC</span>
+              <span class="format-chip">DOCX</span>
+              <span class="format-chip">XLS</span>
+              <span class="format-chip">XLSX</span>
+              <span class="format-chip">JPG</span>
+              <span class="format-chip">PNG</span>
+              <span class="format-chip">ZIP</span>
+            </div>
+            <div class="size-limit">
+              <small>Maximum file size: 25MB</small>
+            </div>
+          </div>
+        </div>
+
+        <div *ngIf="selectedFile" class="file-preview">
+          <div class="file-preview-content">
+            <div class="file-icon-large">{{ getFileIcon(selectedFile) }}</div>
+            <div class="file-info">
+              <h3 class="file-name">{{ selectedFile.name }}</h3>
+              <div class="file-meta">
+                <span class="file-size">{{ formatFileSize(selectedFile.size) }}</span>
+                <span class="file-type">{{ selectedFile.type }}</span>
+              </div>
+            </div>
+            <button 
+              type="button" 
+              class="remove-file-btn" 
+              (click)="resetForm(); $event.stopPropagation()"
+              title="Remove file"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Document Details Form -->
+    <div *ngIf="selectedFile" class="details-section">
+      <div class="section-header">
+        <h2 class="section-title">📝 Document Details</h2>
+        <p class="section-subtitle">Add information about your document</p>
+      </div>
+      
+      <form (ngSubmit)="uploadDocument()" #uploadForm="ngForm" class="document-form">
+        <div class="form-grid">
+          <!-- Title Field -->
+          <div class="form-group">
+            <label for="title" class="form-label">
+              Document Title <span class="required">*</span>
+            </label>
+            <input 
+              id="title"
+              type="text" 
+              [(ngModel)]="title" 
+              name="title"
+              class="form-input"
+              placeholder="Enter a descriptive title..."
+              required
+              maxlength="200"
+            >
+            <div class="form-footer">
+              <small class="char-count">{{ title.length }}/200 characters</small>
+            </div>
+          </div>
+
+          <!-- Description Field -->
+          <div class="form-group">
+            <label for="description" class="form-label">Description</label>
+            <textarea 
+              id="description"
+              [(ngModel)]="description" 
+              name="description"
+              class="form-textarea"
+              rows="3"
+              placeholder="Describe the document content (optional)..."
+              maxlength="1000"
+            ></textarea>
+            <div class="form-footer">
+              <small class="char-count">{{ description.length }}/1000 characters</small>
+            </div>
+          </div>
+
+          <!-- Tags Field -->
+          <div class="form-group">
+            <label class="form-label">Tags</label>
+            <div class="tags-dropdown-section">
+              <!-- Selected Tags -->
+              <div class="current-tags" *ngIf="tags.length > 0">
+                <span *ngFor="let tag of tags; let i = index" class="tag-chip">
+                  {{ tag }}
+                  <button type="button" class="tag-remove" (click)="removeTag(i)">×</button>
+                </span>
+              </div>
+              
+              <!-- Dropdown Trigger -->
+              <div class="tags-dropdown-container">
+                <button 
+                  type="button" 
+                  class="tags-dropdown-trigger"
+                  (click)="toggleDropdown()"
+                  [class.open]="isDropdownOpen"
+                >
+                  <span class="dropdown-text">
+                    <span *ngIf="tags.length === 0">Select tags...</span>
+                    <span *ngIf="tags.length > 0">{{ tags.length }} tag(s) selected</span>
+                  </span>
+                  <span class="dropdown-arrow" [class.rotated]="isDropdownOpen">▼</span>
+                </button>
+
+                <!-- Dropdown Menu -->
+                <div 
+                  class="tags-dropdown-menu" 
+                  *ngIf="isDropdownOpen"
+                  (click)="$event.stopPropagation()"
+                >
+                  <!-- Search Input -->
+                  <div class="dropdown-search">
+                    <input 
+                      type="text" 
+                      [(ngModel)]="tagSearchTerm"
+                      name="tagSearch"
+                      placeholder="Search or create new tag..."
+                      (input)="onTagSearch()"
+                      (keydown)="onTagSearchKeydown($event)"
+                      class="search-input"
+                      maxlength="50"
+                    >
+                    <div class="search-hint" *ngIf="tagSearchTerm.trim()">
+                      <small>Press Enter to create "{{ tagSearchTerm.trim() }}"</small>
+                    </div>
+                  </div>
+
+                  <!-- Loading State -->
+                  <div *ngIf="isLoadingTags" class="dropdown-loading">
+                    <div class="loading-spinner"></div>
+                    <span>Loading tags...</span>
+                  </div>
+
+                  <!-- Available Tags -->
+                  <div class="dropdown-options" *ngIf="!isLoadingTags">
+                    <!-- Create new tag option -->
+                    <div 
+                      *ngIf="tagSearchTerm.trim() && !availableTags.includes(tagSearchTerm.trim()) && !tags.includes(tagSearchTerm.trim())"
+                      class="dropdown-option create-new"
+                      (click)="createNewTag()"
+                    >
+                      <span class="option-icon">➕</span>
+                      <span class="option-text">Create "{{ tagSearchTerm.trim() }}"</span>
+                    </div>
+
+                    <!-- Existing tags -->
+                    <div 
+                      *ngFor="let tag of filteredTags" 
+                      class="dropdown-option"
+                      (click)="toggleTag(tag)"
+                      [class.selected]="isTagSelected(tag)"
+                    >
+                      <span class="option-checkbox">
+                        <span *ngIf="isTagSelected(tag)" class="checkbox-checked">✓</span>
+                      </span>
+                      <span class="option-text">{{ tag }}</span>
+                    </div>
+                    
+                    <div *ngIf="filteredTags.length === 0 && tagSearchTerm.trim()" class="dropdown-empty">
+                      <span>No tags found for "{{ tagSearchTerm.trim() }}"</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Close dropdown overlay -->
+              <div 
+                *ngIf="isDropdownOpen" 
+                class="dropdown-overlay" 
+                (click)="closeDropdown()"
+              ></div>
+              
+              <div class="form-footer">
+                <small class="form-hint">Click to select tags, press Enter to create new ones</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Form Actions -->
+        <div class="form-actions">
+          <button 
+            type="submit" 
+            class="upload-btn"
+            [disabled]="!uploadForm.form.valid || isUploading"
+          >
+            <span *ngIf="!isUploading" class="btn-content">
+              <span class="btn-icon">📤</span>
+              <span class="btn-text">Upload Document</span>
+            </span>
+            <span *ngIf="isUploading" class="btn-content uploading">
+              <span class="btn-spinner"></span>
+              <span class="btn-text">Uploading...</span>
+            </span>
+          </button>
+          
+          <button 
+            type="button" 
+            class="cancel-btn" 
+            (click)="cancelUpload()"
+            [disabled]="isUploading"
+          >
+            Cancel
+          </button>
+        </div>
+
+        <!-- Upload Progress -->
+        <div *ngIf="isUploading" class="upload-progress">
+          <div class="progress-bar">
+            <div class="progress-fill"></div>
+          </div>
+          <p class="progress-text">Uploading your document...</p>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Access Denied -->
+  <div *ngIf="!canUpload" class="access-denied-state">
+    <div class="denied-content">
+      <div class="denied-icon">🚫</div>
+      <h2 class="denied-title">Access Denied</h2>
+      <p class="denied-message">You don't have permission to upload documents.</p>
+      <div class="denied-details">
+        <div class="role-info">
+          <span class="role-label">Your role:</span>
+          <span class="role-badge viewer">Viewer</span>
+        </div>
+        <p class="permission-note">Only users with 'Uploader' role can upload documents.</p>
+      </div>
+      <div class="denied-actions">
+        <button class="back-to-list-btn" (click)="router.navigate(['/documents/list'])">
+          📄 View Documents
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
